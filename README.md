@@ -14,7 +14,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
 [![arXiv](https://img.shields.io/badge/arXiv-2509.22237-b31b1b.svg?style=for-the-badge&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2509.22237)
 
-[Problem Statement](#problem-statement) · [Our Solution](#our-solution) · [Tech Stack](#tech-stack) · [Metadata](#metadata) · [Quick Start](#installation) · [Leaderboard](#leaderboard)
+[Problem Statement](#problem-statement) · [Our Solution](#our-solution) · [How It Works](#how-it-works) · [How to Use It](#how-to-use-it) · [Tech Stack](#tech-stack) · [Metadata](#metadata) · [Leaderboard](#leaderboard)
 
 </div>
 
@@ -43,6 +43,90 @@
 | **Feature & Regression Validation Evidence** | Automated `pytest` transition checks verify **Fail-to-Pass (F2P)** tests (fail at `base_commit`, pass after `patch`) to confirm new feature behavior, and **Pass-to-Pass (P2P)** tests to guard against regressions. |
 
 ![Code Task Pipeline](assets/paper.png)
+
+---
+
+## How It Works
+
+![How Code Task Works](assets/how_it_works.png)
+
+Code Task evaluates AI coding systems in **four deterministic steps**:
+
+1. **Task Package Input** — Each task loads a hint-free natural-language `problem_statement`, a pinned `repo`, `version`, and `base_commit` from `dataset/codetask_v1_0.json` (or newly collected data).
+2. **Isolated Container Checkout** — `docker_agent` provisions a clean Docker container (`code_task_<repo>:<id>`) with the exact Python runtime, system tools, and repository dependencies pre-installed at `base_commit`.
+3. **AI Agent Execution** — The configured agent (`trae-agent`, `agentless`, or a custom `BaseAgent` subclass) explores the repository, implements the requested feature, and produces a unified Git diff (`patch_content`) while tracking token usage.
+4. **Pytest Verification (F2P + P2P)** — Inside the same container, the evaluator applies the agent's patch and `test_patch`, then runs `pytest` to verify:
+   - **Fail-to-Pass (F2P)**: New feature tests that failed at `base_commit` now pass.
+   - **Pass-to-Pass (P2P)**: Existing regression tests continue to pass without breaking legacy behavior.
+   - Results are written to `evaluation_results.json` with `success = success_f2p && success_p2p`.
+
+---
+
+## How to Use It
+
+![How to Use Code Task](assets/how_to_use.png)
+
+### 1. Install & Configure
+
+Clone the repository, create a Python 3.13 environment, and install the package in editable mode:
+
+```bash
+git clone https://github.com/Kishan-shah12/CodeTask.git
+cd CodeTask
+
+conda create -n CodeTask python=3.13 -y
+conda activate CodeTask
+
+pip install -e .
+```
+
+Configure your API credentials in `data_collect/.secrets.toml` (only needed if mining new tasks):
+
+```toml
+[common]
+github_token = "ghp_xxx"  # GitHub Personal Access Token ('repo', 'read:org')
+openai_api_key = "xxx"    # OpenAI-compatible API key
+```
+
+Configure the agent(s) you want to evaluate in `docker_agent/agents.toml`:
+
+```toml
+[[agents]]
+name = "trae-agent"
+model = "deepseek-chat"
+provider = "deepseek"
+repo_url = "https://github.com/bytedance/trae-agent.git"
+branch = "main"
+install_command = "uv sync --all-extras"
+```
+
+### 2. Load or Mine Tasks
+
+- **Option A — Use the ready-to-run dataset**: `dataset/codetask_v1_0.json` (156 curated instances).
+- **Option B — Mine fresh GitHub releases**:
+  ```bash
+  code-task-collect
+  python -m docker_agent.tools.main
+  ```
+
+### 3. Build or Pull Docker Images
+
+- **Pull prebuilt images** (fastest):
+  ```bash
+  python scripts/pull_images.py --dataset dataset/codetask_v1_0.json --concurrency 8
+  ```
+- **Or build images locally**:
+  ```bash
+  python -m docker_agent.runner.main --agents trae-agent
+  ```
+
+### 4. Run Evaluation & Inspect Results
+
+```bash
+python -m docker_agent.runner.main --evaluate --agents trae-agent
+```
+
+Evaluation outputs are saved to `evaluation_results.json` with per-instance `success`, `success_f2p`, `success_p2p`, `passed_f2p_tests`, `passed_p2p_tests`, `total_tokens`, and `patch_application` details.
 
 ---
 
