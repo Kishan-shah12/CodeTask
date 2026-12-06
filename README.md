@@ -403,4 +403,4 @@ If you use Code Task in your research, please cite the original paper:
 
 ## Support
 
-If you have any questions or suggestions, please email us at `hrchen@std.uestc.edu.cn` or open an issue on [GitHub](https://github.com/Kishan-shah12/CodeTask/issues).
+If you have any questions or suggestions, please email us at `jnkishansah@gmail.com` or open an issue on [GitHub](https://github.com/Kishan-shah12/CodeTask/issues).
